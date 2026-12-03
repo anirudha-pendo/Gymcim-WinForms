@@ -3,6 +3,7 @@ using Gymcim.Business.DependencyResolvers.Ninject;
 using Gymcim.Business.Utilities;
 using Gymcim.Entities.Concrete;
 using Gymcim.FormUI.Utilities;
+using Pendo.Desktop;
 using System;
 using System.Collections.Generic;
 using System.Windows.Forms;
@@ -82,11 +83,27 @@ namespace Gymcim.FormUI.Views.Settings
                 try
                 {
                     userService.Delete(user, Session.currentUser);
+
+                    // Track Event: staff user removed after the confirmation was accepted
+                    PendoSdk.Track("staff_user_deleted", new Dictionary<string, object>
+                    {
+                        { "success", true },
+                        { "target_user_id", user.UserID },
+                        { "target_access_flags", user.AccessFlags ?? "" }
+                    });
                     MessageBox.Show("Yetkili başarıyla silindi!", "Başarılı!");
                     lvlAuthorities.Items.RemoveAt(lvlAuthorities.SelectedItems[0].Index);
                 }
                 catch (Exception ex)
                 {
+                    // Track Event: staff user delete rejected (self-deletion, immunity, or permission)
+                    PendoSdk.Track("staff_user_deleted", new Dictionary<string, object>
+                    {
+                        { "success", false },
+                        { "target_user_id", user.UserID },
+                        { "target_access_flags", user.AccessFlags ?? "" },
+                        { "error_type", ex.GetType().Name }
+                    });
                     MessageBox.Show(ex.Message, "Hata!");
                 }
             }
@@ -121,10 +138,22 @@ namespace Gymcim.FormUI.Views.Settings
                 };
                 user.UserPassword = tbxPassword2.Text.Trim() != "" ? 
                     tbxPassword2.Text.Trim() : Session.currentUser.UserPassword;
+
+                // Compared before LoadAuthorities refreshes Session.currentUser
+                bool passwordChanged = user.UserPassword != Session.currentUser.UserPassword;
+                bool usernameChanged = user.UserName != Session.currentUser.UserName;
                
                 try
                 {
                     userService.Update(user, Session.currentUser);
+
+                    // Track Event: signed-in user's own profile updated
+                    PendoSdk.Track("account_profile_updated", new Dictionary<string, object>
+                    {
+                        { "success", true },
+                        { "password_changed", passwordChanged },
+                        { "username_changed", usernameChanged }
+                    });
                     MessageBox.Show("Bilgileriniz başarıyla güncellendi.", "Başarılı!");
                     
                     tbxPassword.Text = "";
@@ -134,11 +163,25 @@ namespace Gymcim.FormUI.Views.Settings
                     
                 } catch (Exception ex)
                 {
+                    // Track Event: own profile update failed
+                    PendoSdk.Track("account_profile_updated", new Dictionary<string, object>
+                    {
+                        { "success", false },
+                        { "password_changed", passwordChanged },
+                        { "username_changed", usernameChanged },
+                        { "error_type", ex.GetType().Name }
+                    });
                     MessageBox.Show(ex.Message, "Hata!");
                 }
             }
             else
             {
+                // Track Event: own profile not updated because the current password is wrong
+                PendoSdk.Track("account_profile_updated", new Dictionary<string, object>
+                {
+                    { "success", false },
+                    { "error_type", "InvalidCurrentPassword" }
+                });
                 MessageBox.Show("Aktif parola hatalı.", "Hata!");
             }
         }

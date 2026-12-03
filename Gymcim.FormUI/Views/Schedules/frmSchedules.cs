@@ -3,6 +3,7 @@ using Gymcim.Business.DependencyResolvers.Ninject;
 using Gymcim.Business.Utilities;
 using Gymcim.Entities.Concrete;
 using Gymcim.FormUI.Utilities;
+using Pendo.Desktop;
 using System;
 using System.Collections.Generic;
 using System.Windows.Forms;
@@ -13,11 +14,17 @@ namespace Gymcim.FormUI.Views.Schedules
     {
         IScheduleService scheduleService;
         List<Schedule> schedules;
+        // Debounce for the workout_schedule_search_performed Track Event: it fires once typing stops
+        private readonly Timer searchTrackTimer = new Timer { Interval = 1000 };
+        private int pendingSearchQueryLength;
+        private int pendingSearchResultsCount;
         public frmSchedules()
         {
             InitializeComponent();
             scheduleService = InstanceFactory.GetInstance<IScheduleService>();
             BlockUnauthorizedViews();
+            searchTrackTimer.Tick += searchTrackTimer_Tick;
+            FormClosed += frmSchedules_FormClosed;
         }
         private void BlockUnauthorizedViews()
         {
@@ -59,6 +66,40 @@ namespace Gymcim.FormUI.Views.Schedules
             {
                 LoadSchedules(scheduleService.SearchByNameAndDesc(tbxSearch.Text.Trim()));
             }
+
+            // Restart the debounce so the search is tracked once per finished query, not per keystroke
+            searchTrackTimer.Stop();
+            pendingSearchQueryLength = tbxSearch.Text.Trim().Length;
+            pendingSearchResultsCount = schedules.Count;
+            if (pendingSearchQueryLength > 0)
+                searchTrackTimer.Start();
+        }
+
+        private void searchTrackTimer_Tick(object sender, EventArgs e)
+        {
+            searchTrackTimer.Stop();
+            TrackScheduleSearch();
+        }
+
+        // Track Event: finished workout program search, with the query length and number of matches
+        private void TrackScheduleSearch()
+        {
+            PendoSdk.Track("workout_schedule_search_performed", new Dictionary<string, object>
+            {
+                { "query_length", pendingSearchQueryLength },
+                { "results_count", pendingSearchResultsCount }
+            });
+        }
+
+        private void frmSchedules_FormClosed(object sender, FormClosedEventArgs e)
+        {
+            // Send a search that finished right before the form closed
+            if (searchTrackTimer.Enabled)
+            {
+                searchTrackTimer.Stop();
+                TrackScheduleSearch();
+            }
+            searchTrackTimer.Dispose();
         }
 
         private void dgvSchedules_CellClick(object sender, System.Windows.Forms.DataGridViewCellEventArgs e)
@@ -84,9 +125,25 @@ namespace Gymcim.FormUI.Views.Schedules
                     try
                     {
                         scheduleService.Delete(schedule, Session.currentUser);
+
+                        // Track Event: program removed after the confirmation was accepted.
+                        // The program leaves the list after this block, so the remaining count excludes it.
+                        PendoSdk.Track("workout_schedule_deleted", new Dictionary<string, object>
+                        {
+                            { "success", true },
+                            { "schedule_id", schedule.ScheduleID },
+                            { "remaining_schedule_count", schedules.Count - 1 }
+                        });
                         MessageBox.Show("Program başarıyla silindi!", "Başarılı!");
                     } catch (Exception ex)
                     {
+                        // Track Event: program delete failed after the confirmation was accepted
+                        PendoSdk.Track("workout_schedule_deleted", new Dictionary<string, object>
+                        {
+                            { "success", false },
+                            { "schedule_id", schedule.ScheduleID },
+                            { "error_type", ex.GetType().Name }
+                        });
                         MessageBox.Show(ex.Message, "Hata!");
                     }
                     schedules.Remove(schedule);

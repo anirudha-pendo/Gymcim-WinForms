@@ -4,7 +4,9 @@ using Gymcim.Business.Utilities;
 using Gymcim.DataAccess.ValidationRules.FluentValidation;
 using Gymcim.Entities.Concrete;
 using Gymcim.FormUI.Utilities;
+using Pendo.Desktop;
 using System;
+using System.Collections.Generic;
 using System.Text;
 using System.Windows.Forms;
 
@@ -92,6 +94,13 @@ namespace Gymcim.FormUI.Views.Settings
         {
             if(tbxPassword.Text.Trim() != tbxPassword2.Text.Trim())
             {
+                // Track Event: staff user not saved because the passwords don't match
+                PendoSdk.Track("staff_user_saved", new Dictionary<string, object>
+                {
+                    { "operation", user != null ? "update" : "create" },
+                    { "success", false },
+                    { "error_type", "PasswordMismatch" }
+                });
                 MessageBox.Show("Parolalar eşleşmiyor.");
             }
             else
@@ -115,11 +124,13 @@ namespace Gymcim.FormUI.Views.Settings
             {
                 ValidationTool.Validate(new UserValidator(), user);
                 userService.Update(user, Session.currentUser);
+                TrackStaffUserSaved("update");
                 MessageBox.Show("Yetkili başarıyla güncellendi!", "Başarılı!");
                 this.Close();
             }
             catch (Exception ex)
             {
+                TrackStaffUserSaveFailed("update", ex);
                 MessageBox.Show(ex.Message, "Hata!");
             }
         }
@@ -129,13 +140,42 @@ namespace Gymcim.FormUI.Views.Settings
             {
                 ValidationTool.Validate(new UserValidator(), user);
                 userService.Add(user, Session.currentUser);
+                TrackStaffUserSaved("create");
                 MessageBox.Show("Yetkili başarıyla eklendi!", "Başarılı!");
                 this.Close();
             }
             catch (Exception ex)
             {
+                TrackStaffUserSaveFailed("create", ex);
                 MessageBox.Show(ex.Message);
             }
+        }
+
+        // Track Event: staff user saved, with the operation (create or update) and the access flags granted
+        private void TrackStaffUserSaved(string operation)
+        {
+            string accessFlags = user.AccessFlags ?? "";
+            PendoSdk.Track("staff_user_saved", new Dictionary<string, object>
+            {
+                { "operation", operation },
+                { "success", true },
+                { "target_user_id", user.UserID },
+                { "access_flags", accessFlags },
+                { "permission_count", accessFlags.Length },
+                { "has_unlimited_access", accessFlags.Contains(PermissionHelper.unlimitedAccess) }
+            });
+        }
+
+        // Track Event: staff user not saved (validation, immunity, or permission failure)
+        private void TrackStaffUserSaveFailed(string operation, Exception ex)
+        {
+            PendoSdk.Track("staff_user_saved", new Dictionary<string, object>
+            {
+                { "operation", operation },
+                { "success", false },
+                { "target_user_id", user.UserID },
+                { "error_type", ex.GetType().Name }
+            });
         }
     }
 }

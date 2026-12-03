@@ -4,6 +4,7 @@ using Gymcim.Business.Utilities;
 using Gymcim.DataAccess.ValidationRules.FluentValidation;
 using Gymcim.Entities.Concrete;
 using Gymcim.FormUI.Utilities;
+using Pendo.Desktop;
 using System;
 using System.Collections.Generic;
 using System.Windows.Forms;
@@ -18,10 +19,13 @@ namespace Gymcim.FormUI.Views.Customers
         private IScheduleService scheduleService;
         private IStatisticService statisticService;
         private ICustomerService customerService;
+        // Last saved workout program, used to tell whether an update changed it
+        private int savedScheduleId;
         public frmEditCustomer(Customer customer)
         {
             InitializeComponent();
             this.customer = customer;
+            savedScheduleId = customer.ScheduleID;
             scheduleService = InstanceFactory.GetInstance<IScheduleService>();
             statisticService = InstanceFactory.GetInstance<IStatisticService>();
             customerService = InstanceFactory.GetInstance<ICustomerService>();
@@ -114,9 +118,26 @@ namespace Gymcim.FormUI.Views.Customers
                 {
                     statisticService.Delete(st, Session.currentUser);
                     lvlStats.Items.RemoveAt(lvlStats.SelectedItems[0].Index);
+
+                    // Track Event: measurement removed after the confirmation was accepted
+                    PendoSdk.Track("customer_measurement_deleted", new Dictionary<string, object>
+                    {
+                        { "success", true },
+                        { "customer_id", customer.CustomerID },
+                        { "statistic_id", st.StatisticID },
+                        { "remaining_measurement_count", lvlStats.Items.Count }
+                    });
                     MessageBox.Show("İstatistik başarıyla silindi!", "Başarılı!");
                 } catch (Exception ex)
                 {
+                    // Track Event: measurement delete failed after the confirmation was accepted
+                    PendoSdk.Track("customer_measurement_deleted", new Dictionary<string, object>
+                    {
+                        { "success", false },
+                        { "customer_id", customer.CustomerID },
+                        { "statistic_id", st.StatisticID },
+                        { "error_type", ex.GetType().Name }
+                    });
                     MessageBox.Show(ex.Message, "Hata!");
                 }
             }
@@ -135,11 +156,29 @@ namespace Gymcim.FormUI.Views.Customers
             {
                 ValidationTool.Validate(new CustomerValidator(), customer);
                 customerService.Update(customer, Session.currentUser);
+
+                // Track Event: membership updated, with whether the workout program changed
+                PendoSdk.Track("customer_updated", new Dictionary<string, object>
+                {
+                    { "success", true },
+                    { "customer_id", customer.CustomerID },
+                    { "schedule_id", customer.ScheduleID },
+                    { "schedule_changed", customer.ScheduleID != savedScheduleId },
+                    { "duration", customer.Duration }
+                });
+                savedScheduleId = customer.ScheduleID;
                 MessageBox.Show("Müşteri bilgileri başarıyla güncellendi!", "Başarılı!");
 
             }
             catch (Exception ex)
             {
+                // Track Event: membership update failed (validation or permission failure)
+                PendoSdk.Track("customer_updated", new Dictionary<string, object>
+                {
+                    { "success", false },
+                    { "customer_id", customer.CustomerID },
+                    { "error_type", ex.GetType().Name }
+                });
                 MessageBox.Show("Müşteri bilgileri güncellenemedi:  " + ex.Message, "Hata!");
             }
         }

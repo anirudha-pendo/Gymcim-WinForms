@@ -3,6 +3,7 @@ using Gymcim.Business.DependencyResolvers.Ninject;
 using Gymcim.Business.Utilities;
 using Gymcim.Entities.Concrete;
 using Gymcim.FormUI.Utilities;
+using Pendo.Desktop;
 using System;
 using System.Collections.Generic;
 using System.Windows.Forms;
@@ -13,11 +14,17 @@ namespace Gymcim.FormUI.Views.Customers
     {
         ICustomerService customerService;
         List<Customer> customers;
+        // Debounce for the customer_search_performed Track Event: it fires once typing stops
+        private readonly Timer searchTrackTimer = new Timer { Interval = 1000 };
+        private int pendingSearchQueryLength;
+        private int pendingSearchResultsCount;
         public frmCustomers()
         {
             InitializeComponent();
             customerService = InstanceFactory.GetInstance<ICustomerService>();
             BlockUnauthorizedViews();
+            searchTrackTimer.Tick += searchTrackTimer_Tick;
+            FormClosed += frmCustomers_FormClosed;
         }
         private void BlockUnauthorizedViews()
         {
@@ -53,6 +60,40 @@ namespace Gymcim.FormUI.Views.Customers
         private void tbxSearch_TextChanged(object sender, EventArgs e)
         {
             LoadCustomers(customerService.SearchByName(tbxSearch.Text.Trim()));
+
+            // Restart the debounce so the search is tracked once per finished query, not per keystroke
+            searchTrackTimer.Stop();
+            pendingSearchQueryLength = tbxSearch.Text.Trim().Length;
+            pendingSearchResultsCount = customers.Count;
+            if (pendingSearchQueryLength > 0)
+                searchTrackTimer.Start();
+        }
+
+        private void searchTrackTimer_Tick(object sender, EventArgs e)
+        {
+            searchTrackTimer.Stop();
+            TrackCustomerSearch();
+        }
+
+        // Track Event: finished customer search, with the query length and number of matches
+        private void TrackCustomerSearch()
+        {
+            PendoSdk.Track("customer_search_performed", new Dictionary<string, object>
+            {
+                { "query_length", pendingSearchQueryLength },
+                { "results_count", pendingSearchResultsCount }
+            });
+        }
+
+        private void frmCustomers_FormClosed(object sender, FormClosedEventArgs e)
+        {
+            // Send a search that finished right before the form closed
+            if (searchTrackTimer.Enabled)
+            {
+                searchTrackTimer.Stop();
+                TrackCustomerSearch();
+            }
+            searchTrackTimer.Dispose();
         }
 
         private void tbxHome_Click(object sender, EventArgs e)
@@ -91,9 +132,26 @@ namespace Gymcim.FormUI.Views.Customers
                         customerService.Delete(customer, Session.currentUser);
                         customers.Remove(customer);
                         LoadCustomers(customers);
+
+                        // Track Event: customer removed after the confirmation was accepted
+                        PendoSdk.Track("customer_deleted", new Dictionary<string, object>
+                        {
+                            { "success", true },
+                            { "customer_id", customer.CustomerID },
+                            { "days_left", customer.DaysLeft },
+                            { "duration", customer.Duration },
+                            { "remaining_customer_count", customers.Count }
+                        });
                         MessageBox.Show("Müşteri başarıyla silindi!", "Başarılı!");
                     } catch (Exception ex)
                     {
+                        // Track Event: customer delete blocked by dependencies or permissions
+                        PendoSdk.Track("customer_deleted", new Dictionary<string, object>
+                        {
+                            { "success", false },
+                            { "customer_id", customer.CustomerID },
+                            { "error_type", ex.GetType().Name }
+                        });
                         MessageBox.Show("Bağımlılıkları kontrol edin\n" + ex.Message, "Hata!");
                     
                     }
