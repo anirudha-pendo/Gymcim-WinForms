@@ -10,5 +10,6 @@ namespace Gymcim.FormUI.Utilities
     public static class Session
     {
         public static User currentUser;
+        public static Gym currentGym;
     }
 }

@@ -103,7 +103,7 @@ namespace Gymcim.FormUI.Views.Settings
                 }
                 else // CREATE Operation
                 {
-                    user = new User();
+                    user = new User { GymID = Session.currentUser.GymID };
                     GetDataFromViews();
                     createUser();
                 }

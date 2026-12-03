@@ -11,6 +11,7 @@ namespace Gymcim.FormUI.Views
         public frmHome()
         {
             InitializeComponent();
+            Text = Text + " - " + Session.currentGym.GymName;
         }
         private void tileCustomers_Click(object sender, System.EventArgs e)
         {

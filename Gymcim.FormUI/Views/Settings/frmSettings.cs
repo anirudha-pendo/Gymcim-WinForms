@@ -116,7 +116,8 @@ namespace Gymcim.FormUI.Views.Settings
                     UserID = Session.currentUser.UserID,
                     UserName = tbxUsername.Text.Trim(),
                     UserMail = tbxMail.Text.Trim(),
-                    AccessFlags = Session.currentUser.AccessFlags
+                    AccessFlags = Session.currentUser.AccessFlags,
+                    GymID = Session.currentUser.GymID
                 };
                 user.UserPassword = tbxPassword2.Text.Trim() != "" ? 
                     tbxPassword2.Text.Trim() : Session.currentUser.UserPassword;

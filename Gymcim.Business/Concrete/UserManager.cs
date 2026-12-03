@@ -55,7 +55,7 @@ namespace Gymcim.Business.Concrete
         public List<User> GetAll(User authority)
         {
             PermissionHelper.CheckPermissionAndThrow(authority, PermissionHelper.showAuthorities);
-            return userDal.GetAll();
+            return userDal.GetAll(u => u.GymID == authority.GymID);
         }
 
         public User GetById(int id)

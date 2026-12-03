@@ -29,6 +29,7 @@ namespace Gymcim.FormUI.Views
             if (user != null)
             {
                 Session.currentUser = user;
+                Session.currentGym = user.Gym;
                 NavigationTool.Open(this, new frmHome());
             }
             else
