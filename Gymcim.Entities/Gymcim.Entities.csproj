@@ -52,6 +52,7 @@
   </ItemGroup>
   <ItemGroup>
     <Compile Include="Concrete\Exercise.cs" />
+    <Compile Include="Concrete\Gym.cs" />
     <Compile Include="Concrete\Log.cs" />
     <Compile Include="Concrete\Part.cs" />
     <Compile Include="Concrete\Statistic.cs" />

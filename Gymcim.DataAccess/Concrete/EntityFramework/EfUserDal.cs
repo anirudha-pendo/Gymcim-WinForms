@@ -1,6 +1,7 @@
 ﻿using Gymcim.Core.DataAccess.EntityFramework;
 using Gymcim.DataAccess.Abstract;
 using Gymcim.Entities.Concrete;
+using System.Data.Entity;
 using System.Linq;
 
 namespace Gymcim.DataAccess.Concrete.EntityFramework
@@ -11,7 +12,7 @@ namespace Gymcim.DataAccess.Concrete.EntityFramework
         {
             using (GymcimContext context = new GymcimContext())
             {
-                return context.Set<User>().SingleOrDefault(e => e.UserMail == email && e.UserPassword == password);
+                return context.Set<User>().Include(e => e.Gym).SingleOrDefault(e => e.UserMail == email && e.UserPassword == password);
             }
         }
     }

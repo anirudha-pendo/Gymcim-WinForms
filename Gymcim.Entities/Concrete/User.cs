@@ -11,5 +11,8 @@ namespace Gymcim.Entities.Concrete
         public string UserMail { get; set; }
         public string UserPassword { get; set; }
         public string AccessFlags { get; set; }
+        public int GymID { get; set; }
+        [ForeignKey("GymID")]
+        public Gym Gym { get; set; }
     }
 }
