@@ -3,7 +3,9 @@ using Gymcim.Business.DependencyResolvers.Ninject;
 using Gymcim.DataAccess.ValidationRules.FluentValidation;
 using Gymcim.Entities.Concrete;
 using Gymcim.FormUI.Utilities;
+using Pendo.Desktop;
 using System;
+using System.Collections.Generic;
 using System.Windows.Forms;
 
 namespace Gymcim.FormUI.Views.Schedules
@@ -32,11 +34,25 @@ namespace Gymcim.FormUI.Views.Schedules
             {
                 ValidationTool.Validate(new ScheduleValidator(), schedule);
                 scheduleService.Add(schedule, Session.currentUser);
+
+                // Track Event: workout program created
+                PendoSdk.Track("workout_schedule_created", new Dictionary<string, object>
+                {
+                    { "success", true },
+                    { "schedule_id", schedule.ScheduleID },
+                    { "description_length", schedule.ScheduleDesc.Length }
+                });
                 MessageBox.Show("Çalışma Programı başarıyla oluşturuldu.", "Başarılı!");
                 this.Close();
 
             } catch (Exception ex)
             {
+                // Track Event: workout program not created (validation or permission failure)
+                PendoSdk.Track("workout_schedule_created", new Dictionary<string, object>
+                {
+                    { "success", false },
+                    { "error_type", ex.GetType().Name }
+                });
                 MessageBox.Show(ex.Message, "Hata!");
             }
         }

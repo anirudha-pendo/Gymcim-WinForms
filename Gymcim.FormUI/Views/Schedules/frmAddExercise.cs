@@ -3,6 +3,7 @@ using Gymcim.Business.DependencyResolvers.Ninject;
 using Gymcim.DataAccess.ValidationRules.FluentValidation;
 using Gymcim.Entities.Concrete;
 using Gymcim.FormUI.Utilities;
+using Pendo.Desktop;
 using System;
 using System.Collections.Generic;
 using System.Windows.Forms;
@@ -71,11 +72,13 @@ namespace Gymcim.FormUI.Views.Schedules
                     GetDataFromViews();
                     ValidationTool.Validate(new ExerciseValidator(), exercise);
                     exerciseService.Update(exercise, Session.currentUser);
+                    TrackExerciseSaved("update");
                     MessageBox.Show("Egzersiz başarıyla güncellendi.", "Başarılı!");
                     this.Close();
 
                 } catch (Exception ex)
                 {
+                    TrackExerciseSaveFailed("update", ex);
                     MessageBox.Show(ex.Message, "Hata!");
                     System.Diagnostics.Debug.WriteLine(ex.StackTrace);
                 }
@@ -89,14 +92,44 @@ namespace Gymcim.FormUI.Views.Schedules
                     GetDataFromViews();
                     ValidationTool.Validate(new ExerciseValidator(), exercise);
                     exerciseService.Add(exercise, Session.currentUser);
+                    TrackExerciseSaved("create");
                     MessageBox.Show("Egzersiz başarıyla oluşturuldu.", "Başarılı!");
                     this.Close();
                 } catch (Exception ex)
                 {
+                    TrackExerciseSaveFailed("create", ex);
                     MessageBox.Show(ex.Message, "Hata!");
                     System.Diagnostics.Debug.WriteLine(ex.StackTrace);
                 }
             }
+        }
+
+        // Track Event: exercise saved, with the operation (create or update) the Save button ran
+        private void TrackExerciseSaved(string operation)
+        {
+            PendoSdk.Track("exercise_saved", new Dictionary<string, object>
+            {
+                { "operation", operation },
+                { "success", true },
+                { "schedule_id", schedule.ScheduleID },
+                { "exercise_id", exercise.ExerciseID },
+                { "part_id", exercise.PartID },
+                { "exercise_day", exercise.ExerciseDay },
+                { "exercise_set", exercise.ExerciseSet },
+                { "exercise_rep", exercise.ExerciseRep }
+            });
+        }
+
+        // Track Event: exercise not saved (input, validation, or permission failure)
+        private void TrackExerciseSaveFailed(string operation, Exception ex)
+        {
+            PendoSdk.Track("exercise_saved", new Dictionary<string, object>
+            {
+                { "operation", operation },
+                { "success", false },
+                { "schedule_id", schedule.ScheduleID },
+                { "error_type", ex.GetType().Name }
+            });
         }
 
         private void btnClose_Click(object sender, EventArgs e)

@@ -3,6 +3,7 @@ using Gymcim.Business.DependencyResolvers.Ninject;
 using Gymcim.DataAccess.ValidationRules.FluentValidation;
 using Gymcim.Entities.Concrete;
 using Gymcim.FormUI.Utilities;
+using Pendo.Desktop;
 using System;
 using System.Collections.Generic;
 using System.Windows.Forms;
@@ -58,10 +59,25 @@ namespace Gymcim.FormUI.Views.Customers
                 ValidationTool.Validate(new CustomerValidator(), customer);
                 clearForm();
                 customerService.Add(customer, Session.currentUser);
+
+                // Track Event: membership saved, with the program and duration picked
+                PendoSdk.Track("customer_added", new Dictionary<string, object>
+                {
+                    { "success", true },
+                    { "schedule_id", customer.ScheduleID },
+                    { "duration", customer.Duration },
+                    { "starter_date", customer.StarterDate }
+                });
                 MessageBox.Show("'" + customer.CustomerName + " " + customer.CustomerSurname + "' başarıyla eklendi.", "Başarılı!");
 
             } catch (Exception exception)
             {
+                // Track Event: membership not saved (input, validation, or permission failure)
+                PendoSdk.Track("customer_added", new Dictionary<string, object>
+                {
+                    { "success", false },
+                    { "error_type", exception.GetType().Name }
+                });
                 MessageBox.Show(exception.Message);
             }
         }

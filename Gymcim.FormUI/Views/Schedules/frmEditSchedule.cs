@@ -3,6 +3,7 @@ using Gymcim.Business.DependencyResolvers.Ninject;
 using Gymcim.Business.Utilities;
 using Gymcim.Entities.Concrete;
 using Gymcim.FormUI.Utilities;
+using Pendo.Desktop;
 using System;
 using System.Collections.Generic;
 using System.Windows.Forms;
@@ -102,11 +103,29 @@ namespace Gymcim.FormUI.Views.Schedules
                 try
                 {
                     exerciseService.Delete(ex, Session.currentUser);
+
+                    // Track Event: exercise removed after the confirmation was accepted
+                    PendoSdk.Track("exercise_deleted", new Dictionary<string, object>
+                    {
+                        { "success", true },
+                        { "schedule_id", schedule.ScheduleID },
+                        { "exercise_id", ex.ExerciseID },
+                        { "part_id", ex.PartID },
+                        { "exercise_day", ex.ExerciseDay }
+                    });
                     MessageBox.Show("Egzersiz başarıyla silindi!", "Başarılı!");
                     lvlExercises.Items.RemoveAt(lvlExercises.SelectedItems[0].Index);
                 }
                 catch (Exception exception)
                 {
+                    // Track Event: exercise delete failed after the confirmation was accepted
+                    PendoSdk.Track("exercise_deleted", new Dictionary<string, object>
+                    {
+                        { "success", false },
+                        { "schedule_id", schedule.ScheduleID },
+                        { "exercise_id", ex.ExerciseID },
+                        { "error_type", exception.GetType().Name }
+                    });
                     MessageBox.Show(exception.Message, "Hata!");
                 }
             }

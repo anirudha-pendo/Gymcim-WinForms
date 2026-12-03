@@ -3,7 +3,9 @@ using Gymcim.Business.DependencyResolvers.Ninject;
 using Gymcim.DataAccess.ValidationRules.FluentValidation;
 using Gymcim.Entities.Concrete;
 using Gymcim.FormUI.Utilities;
+using Pendo.Desktop;
 using System;
+using System.Collections.Generic;
 
 namespace Gymcim.FormUI.Views.Customers
 {
@@ -76,12 +78,14 @@ namespace Gymcim.FormUI.Views.Customers
             {
                 ValidationTool.Validate(new StatisticValidator(), statistic);
                 statisticService.Update(statistic, Session.currentUser);
+                TrackMeasurementSaved("update");
                 System.Windows.Forms.MessageBox.Show("İstatistik başarıyla güncellendi!", "Başarılı!");
                 this.Close();
 
             }
             catch (Exception ex)
             {
+                TrackMeasurementSaveFailed("update", ex);
                 System.Windows.Forms.MessageBox.Show("İstatistik güncellenirken bir hata oluştu. '" + ex.Message + "'", "Hata!");
             }
         }
@@ -93,14 +97,41 @@ namespace Gymcim.FormUI.Views.Customers
                 statistic.Customer = null;
                 ValidationTool.Validate(new StatisticValidator(), statistic);
                 statisticService.Add(statistic, Session.currentUser);
+                TrackMeasurementSaved("create");
                 System.Windows.Forms.MessageBox.Show("İstatistik başarıyla eklendi!", "Başarılı!");
                 this.Close();
 
             }
             catch (Exception ex)
             {
+                TrackMeasurementSaveFailed("create", ex);
                 System.Windows.Forms.MessageBox.Show("İstatistik eklenirken bir hata oluştu. '" + ex.Message + "'", "Hata!");
             }
+        }
+
+        // Track Event: measurement saved, with the operation (create or update) the Save button ran
+        private void TrackMeasurementSaved(string operation)
+        {
+            PendoSdk.Track("customer_measurement_saved", new Dictionary<string, object>
+            {
+                { "operation", operation },
+                { "success", true },
+                { "customer_id", customer.CustomerID },
+                { "statistic_id", statistic.StatisticID },
+                { "measurement_date", statistic.StatisticDate }
+            });
+        }
+
+        // Track Event: measurement not saved (validation or permission failure)
+        private void TrackMeasurementSaveFailed(string operation, Exception ex)
+        {
+            PendoSdk.Track("customer_measurement_saved", new Dictionary<string, object>
+            {
+                { "operation", operation },
+                { "success", false },
+                { "customer_id", customer.CustomerID },
+                { "error_type", ex.GetType().Name }
+            });
         }
 
         private void btnClose_Click(object sender, EventArgs e)
