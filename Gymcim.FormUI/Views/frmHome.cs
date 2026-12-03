@@ -3,6 +3,7 @@ using Gymcim.FormUI.Views.Customers;
 using Gymcim.FormUI.Views.Logs;
 using Gymcim.FormUI.Views.Schedules;
 using Gymcim.FormUI.Views.Settings;
+using Pendo.Desktop;
 
 namespace Gymcim.FormUI.Views
 {
@@ -34,6 +35,7 @@ namespace Gymcim.FormUI.Views
 
         private void tileLogout_Click(object sender, System.EventArgs e)
         {
+            PendoSdk.ClearSession();
             NavigationTool.Open(this, new frmLogin());
         }
     }
