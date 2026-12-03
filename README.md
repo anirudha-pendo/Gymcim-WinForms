@@ -13,6 +13,22 @@ C# DevFramework (N-Layer Architecture) - Gym management desktop (Winform .NET Fr
 - Metro Moden UI
 - Ninject (Dependency Injector)
 
+## Run on Windows
+1. Install Visual Studio with the **.NET desktop development** workload. Also tick **.NET Framework 4.7.2 targeting pack** and **SQL Server Express LocalDB**.
+2. Create the database:
+   ```
+   sqlcmd -S "(localdb)\MSSQLLocalDB" -i db_gymcim.sql
+   ```
+3. Open `Gymcim.sln`, set `Gymcim.FormUI` as the startup project and press F5. NuGet packages restore on the first build.
+
+Seeded logins:
+
+| Gym | E-mail | Password | Access |
+|---|---|---|---|
+| Ironworks Fitness | admin@ironworks.example.com | admin123 | Full |
+| Ironworks Fitness | coach@ironworks.example.com | coach123 | View authorities and logs, add and edit customers, add schedules |
+| Peak Performance Gym | admin@peak.example.com | admin123 | Full |
+
 ## MS SQL Database
 [db_gymcim.sql](https://github.com/ahm3tcelik/GymcimDesktopFormApp/blob/main/db_gymcim.sql)
 
