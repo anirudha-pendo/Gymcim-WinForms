@@ -4,6 +4,8 @@ using Gymcim.Business.DependencyResolvers.Ninject;
 using Gymcim.Entities.Concrete;
 using Gymcim.FormUI.Utilities;
 using MetroFramework;
+using Pendo.Desktop;
+using System.Collections.Generic;
 
 namespace Gymcim.FormUI.Views
 {
@@ -30,6 +32,20 @@ namespace Gymcim.FormUI.Views
             {
                 Session.currentUser = user;
                 Session.currentGym = user.Gym;
+                PendoSdk.Identify(user.UserID.ToString(), user.GymID.ToString(),
+                    visitorMetadata: new Dictionary<string, object>
+                    {
+                        { "userId", user.UserID },
+                        { "userName", user.UserName },
+                        { "userMail", user.UserMail },
+                        { "accessFlags", user.AccessFlags },
+                        { "gymId", user.GymID }
+                    },
+                    accountMetadata: new Dictionary<string, object>
+                    {
+                        { "gymId", user.Gym.GymID },
+                        { "gymName", user.Gym.GymName }
+                    });
                 NavigationTool.Open(this, new frmHome());
             }
             else
